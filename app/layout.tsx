@@ -1,81 +1,42 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Bricolage_Grotesque, Caveat, Figtree } from "next/font/google";
 import "./globals.css";
+
+const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display" });
+const body = Figtree({ subsets: ["latin"], variable: "--font-body" });
+const hand = Caveat({ subsets: ["latin"], weight: "600", variable: "--font-hand" });
+
+export const viewport: Viewport = { themeColor: "#11100e" };
+
+const title = "DJ's Details | Mobile Car Detailing in Needham, MA";
+const description =
+  "Mobile car detailing in Needham, Newton, Wellesley & Greater Boston. Interior and exterior details done by hand in your driveway, from $60. Book online.";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://djsdetails.com"),
-  title: {
-    default: "DJ's Details | Mobile Auto Detailing in Needham & Greater Boston",
-    template: "%s | DJ's Details",
-  },
-  description:
-    "Needham-based mobile auto detailing for Greater Boston. Interior details, exterior hand washes, pet hair removal, paint-safe products, and free estimates from DJ's Details.",
+  title: { default: title, template: "%s | DJ's Details" },
+  description,
   applicationName: "DJ's Details",
   authors: [{ name: "Dillan Akinc" }],
-  creator: "DJ's Details",
+  creator: "Dillan Akinc",
   publisher: "DJ's Details",
-  category: "Mobile auto detailing",
-  keywords: [
-    "mobile auto detailing Needham MA",
-    "car detailing Needham",
-    "mobile car detailing Greater Boston",
-    "interior car detailing",
-    "exterior car detailing",
-    "pet hair removal car detailing",
-    "DJ's Details",
-  ],
-  alternates: {
-    canonical: "/",
-  },
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    url: "/",
-    siteName: "DJ's Details",
-    title: "DJ's Details | Mobile Auto Detailing in Needham & Greater Boston",
-    description:
-      "Mobile interior and exterior car detailing in Needham and Greater Boston, handled personally by DJ.",
-    images: [
-      {
-        url: "/images/hero.jpg",
-        width: 1200,
-        height: 630,
-        alt: "DJ's Details mobile auto detailing results",
-      },
-    ],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "DJ's Details | Mobile Auto Detailing in Needham & Greater Boston",
-    description:
-      "Mobile interior and exterior car detailing in Needham and Greater Boston, handled personally by DJ.",
-    images: ["/images/hero.jpg"],
-  },
+  category: "Auto detailing",
+  alternates: { canonical: "/" },
+  // og:image comes from app/opengraph-image.tsx
+  openGraph: { type: "website", locale: "en_US", url: "/", siteName: "DJ's Details", title, description },
+  twitter: { card: "summary_large_image", title, description },
   robots: {
     index: true,
     follow: true,
-    googleBot: {
-      index: true,
-      follow: true,
-      "max-image-preview": "large",
-      "max-snippet": -1,
-      "max-video-preview": -1,
-    },
+    googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 },
   },
-  icons: {
-    icon: "/favicon.png",
-    shortcut: "/favicon.png",
-    apple: "/favicon.png",
-  },
+  icons: { apple: "/favicon.png" },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={`${display.variable} ${body.variable} ${hand.variable}`}>
+      <body>{children}</body>
     </html>
   );
 }
