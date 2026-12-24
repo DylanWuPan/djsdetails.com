@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { Resend } from "resend";
-import { computeSlots, formatDateTime } from "@/lib/booking";
+import { bookingEmail } from "@/lib/booking-email";
+import { computeSlots } from "@/lib/booking";
 import { calendarConfigured, createBooking, getAvailability } from "@/lib/google-calendar";
 import { addOns, services, site } from "@/lib/site";
 
@@ -25,9 +26,6 @@ export interface QuoteRequest {
 const fail = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
 const str = (v: unknown, max = 500) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-
-const escapeHtml = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 async function verifyRecaptcha(token: string) {
   const secret = process.env.RECAPTCHA_SECRET_KEY;
@@ -67,7 +65,7 @@ export async function POST(req: Request) {
     return fail("We couldn't verify you're human. Please refresh and try again.", 403);
   }
 
-  let calendarNote = "";
+  let calendarLink: string | null = null;
   if (slot !== null) {
     const { windows, busy } = await getAvailability();
     if (!computeSlots(windows, busy, service.minutes).includes(slot)) {
@@ -75,7 +73,7 @@ export async function POST(req: Request) {
     }
     if (calendarConfigured) {
       try {
-        await createBooking({
+        calendarLink = await createBooking({
           summary: `Requested: ${service.name} – ${name}`,
           location: address,
           start: slot,
@@ -88,22 +86,12 @@ export async function POST(req: Request) {
           ].join("\n"),
         });
       } catch (error) {
-        console.error(error);
-        calendarNote = "⚠️ This booking could not be added to Google Calendar. Please add it manually.";
+        console.error(error); // the email then offers an "Add to Calendar" link instead
       }
     }
   }
 
-  const rows: [string, string][] = [
-    ["Requested time", slot !== null ? formatDateTime(slot) : "No time selected – reach out to schedule"],
-    ["Service", `${service.name} ($${service.price})`],
-    ["Add-ons", extras.map((a) => `${a.name} ($${a.price})`).join(", ") || "None"],
-    ["Address", address],
-    ["Email", email],
-    ["Phone", phone || "Not provided"],
-    ["Power & water", "Confirmed available"],
-    ["Message", message || "None"],
-  ];
+  const { subject, html, text } = bookingEmail({ name, email, phone, address, message, service, extras, slot, calendarLink });
 
   try {
     const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
@@ -111,8 +99,9 @@ export async function POST(req: Request) {
       to: NOTIFY_TO,
       bcc: NOTIFY_BCC,
       replyTo: email,
-      subject: `New ${slot !== null ? "booking" : "quote"} request from ${name}`,
-      html: emailHtml(name, rows, email, phone, calendarNote),
+      subject,
+      html,
+      text,
     });
     if (error) throw error;
   } catch (error) {
@@ -121,28 +110,4 @@ export async function POST(req: Request) {
   }
 
   return NextResponse.json({ success: true });
-}
-
-function emailHtml(name: string, rows: [string, string][], email: string, phone: string, note: string) {
-  const e = escapeHtml;
-  const cell = "background:#09090b;border:1px solid #27272a;border-radius:12px;padding:14px 18px;margin-bottom:10px;";
-  const label = "margin:0 0 4px;color:#a1a1aa;font-size:11px;letter-spacing:1.5px;text-transform:uppercase;";
-  const btn = "display:inline-block;text-decoration:none;padding:12px 20px;border-radius:10px;font-weight:800;font-size:13px;letter-spacing:1px;text-transform:uppercase;margin-right:8px;";
-  return `
-<div style="background:#09090b;padding:32px 16px;font-family:Arial,sans-serif;color:#fff;">
-  <div style="max-width:620px;margin:0 auto;background:#18181b;border:1px solid #27272a;border-radius:20px;overflow:hidden;">
-    <div style="padding:28px 32px;background:linear-gradient(90deg,#c9a84c,#e8c96a);color:#000;">
-      <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:2px;text-transform:uppercase;opacity:.75;">New customer request</p>
-      <h1 style="margin:8px 0 0;font-size:30px;font-weight:900;">${e(name)}</h1>
-    </div>
-    <div style="padding:28px 32px;">
-      ${note ? `<p style="${cell}color:#fca5a5;">${e(note)}</p>` : ""}
-      ${rows.map(([k, v]) => `<div style="${cell}"><p style="${label}">${e(k)}</p><p style="margin:0;font-size:15px;line-height:1.6;white-space:pre-wrap;">${e(v)}</p></div>`).join("")}
-      <div style="margin-top:20px;">
-        <a href="mailto:${e(email)}" style="${btn}background:#c9a84c;color:#000;">Reply by email</a>
-        ${phone ? `<a href="sms:${e(phone)}" style="${btn}background:#27272a;color:#fff;">Text customer</a>` : ""}
-      </div>
-    </div>
-  </div>
-</div>`;
 }

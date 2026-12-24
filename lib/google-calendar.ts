@@ -86,8 +86,9 @@ export async function getAvailability(from = Date.now(), days = BOOKING_HORIZON_
   return { configured: true, windows, busy };
 }
 
-export async function createBooking(event: { summary: string; description: string; location: string; start: number; end: number }) {
-  await calendarApi("/events", {
+/** Creates the event and returns its Google Calendar link. */
+export async function createBooking(event: { summary: string; description: string; location: string; start: number; end: number }): Promise<string> {
+  const created = await calendarApi("/events", {
     method: "POST",
     body: JSON.stringify({
       summary: event.summary,
@@ -97,6 +98,7 @@ export async function createBooking(event: { summary: string; description: strin
       end: { dateTime: new Date(event.end).toISOString(), timeZone: TIME_ZONE },
     }),
   });
+  return created.htmlLink;
 }
 
 /** Without Google credentials: fake 9–5 availability in development, no scheduling in production. */

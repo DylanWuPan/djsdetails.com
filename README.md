@@ -33,7 +33,7 @@ DJ controls availability from his own Google Calendar, on his phone or computer:
 
 - **Create an event titled `Available`** for each block of time he can work (recurring events work too).
   The site offers start times every 30 minutes inside these blocks, as long as the whole appointment fits
-  (Full 4h, Interior 3h, Exterior 2h; change `minutes` in `lib/site.ts`).
+  (Full 2h, Interior 1h, Exterior 1h; change `minutes` in `lib/site.ts`).
 - **Any other event** in that calendar blocks time (events marked "Free" are ignored).
 - **Bookings appear as `Requested: <service> – <name>` events**, so a slot can't be booked twice.
   DJ confirms with the client, then edits or deletes the event as needed.
