@@ -6,6 +6,6 @@ export async function GET() {
     return NextResponse.json(await getAvailability());
   } catch (error) {
     console.error(error);
-    return NextResponse.json({ configured: false, windows: [], busy: [] });
+    return NextResponse.json({ configured: false, windows: [], busy: [], booked: {} });
   }
 }

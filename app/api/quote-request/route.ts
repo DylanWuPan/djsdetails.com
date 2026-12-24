@@ -67,8 +67,7 @@ export async function POST(req: Request) {
 
   let calendarLink: string | null = null;
   if (slot !== null) {
-    const { windows, busy } = await getAvailability();
-    if (!computeSlots(windows, busy, service.minutes).includes(slot)) {
+    if (!computeSlots(await getAvailability(), service).includes(slot)) {
       return fail("Sorry, that time was just taken. Please pick another.", 409);
     }
     if (calendarConfigured) {
@@ -78,6 +77,7 @@ export async function POST(req: Request) {
           location: address,
           start: slot,
           end: slot + service.minutes * 60_000,
+          service: service.id,
           description: [
             `Service: ${service.name}${extras.length ? ` + ${extras.map((a) => a.name).join(", ")}` : ""}`,
             `Phone: ${phone || "-"}`,

@@ -3,7 +3,7 @@ import BeforeAfterSlider from "./components/BeforeAfterSlider";
 import Interactions from "./components/Interactions";
 import Nav from "./components/Nav";
 import QuoteForm from "./components/QuoteForm";
-import { addOns, beforeAfter, faqs, services, site } from "@/lib/site";
+import { addOns, beforeAfter, faqs, messyFee, services, site } from "@/lib/site";
 
 const prices = services.map((s) => s.price);
 const fromPrice = Math.min(...prices);
@@ -145,6 +145,9 @@ export default function Home() {
             {addOns.map((a) => (
               <span key={a.id} className="addon">{a.name} <b>+${a.price}</b></span>
             ))}
+          </p>
+          <p className="messy-note" {...reveal()}>
+            <b>Extra messy?</b> {messyFee.note} are +${messyFee.price}.
           </p>
 
           <ol className="steps" {...reveal()}>

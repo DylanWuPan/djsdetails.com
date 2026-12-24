@@ -4,6 +4,7 @@ export const TIME_ZONE = "America/New_York";
 export const SLOT_STEP_MIN = 30; // start times offered every 30 minutes
 export const LEAD_TIME_HOURS = 12; // no bookings sooner than this
 export const BOOKING_HORIZON_DAYS = 30; // how far ahead clients can book
+export const DAILY_CAPACITY = 2; // units per day: one full detail, or two interiors/exteriors
 
 export interface Interval {
   start: number; // epoch ms
@@ -14,12 +15,22 @@ export interface Availability {
   configured: boolean;
   windows: Interval[];
   busy: Interval[];
+  /** Units already booked per day ("YYYY-MM-DD"). */
+  booked: Record<string, number>;
 }
 
 const MIN = 60_000;
 
-/** Bookable start times: inside an availability window, past the lead time, clear of busy blocks. */
-export function computeSlots(windows: Interval[], busy: Interval[], minutes: number, now = Date.now()): number[] {
+/**
+ * Bookable start times: inside an availability window, past the lead time, clear of busy blocks,
+ * and on a day with room left for this service's units.
+ */
+export function computeSlots(
+  { windows, busy, booked }: Pick<Availability, "windows" | "busy" | "booked">,
+  service: { minutes: number; units: number },
+  now = Date.now(),
+): number[] {
+  const { minutes } = service;
   const step = SLOT_STEP_MIN * MIN;
   const length = minutes * MIN;
   const earliest = now + LEAD_TIME_HOURS * 60 * MIN;
@@ -27,7 +38,8 @@ export function computeSlots(windows: Interval[], busy: Interval[], minutes: num
 
   for (const w of windows) {
     for (let t = Math.ceil(w.start / step) * step; t + length <= w.end; t += step) {
-      if (t >= earliest && !busy.some((b) => b.start < t + length && b.end > t)) slots.add(t);
+      if (t < earliest || (booked[dayKey(t)] ?? 0) + service.units > DAILY_CAPACITY) continue;
+      if (!busy.some((b) => b.start < t + length && b.end > t)) slots.add(t);
     }
   }
   return [...slots].sort((a, b) => a - b);

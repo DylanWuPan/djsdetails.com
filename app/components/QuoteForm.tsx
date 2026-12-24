@@ -3,7 +3,7 @@
 import Script from "next/script";
 import { useEffect, useMemo, useState } from "react";
 import { computeSlots, formatDateTime, formatTime, groupByDay, type Availability } from "@/lib/booking";
-import { addOns, services, type ServiceId } from "@/lib/site";
+import { addOns, messyFee, services, type ServiceId } from "@/lib/site";
 
 const RECAPTCHA_KEY = process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY;
 
@@ -46,7 +46,7 @@ export default function QuoteForm() {
     fetch("/api/availability")
       .then((r) => r.json())
       .then(setAvailability)
-      .catch(() => setAvailability({ configured: false, windows: [], busy: [] }));
+      .catch(() => setAvailability({ configured: false, windows: [], busy: [], booked: {} }));
 
   useEffect(() => {
     loadAvailability();
@@ -64,10 +64,10 @@ export default function QuoteForm() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
-  const minutes = services.find((s) => s.id === service)!.minutes;
+  const selected = services.find((s) => s.id === service)!;
   const days = useMemo(
-    () => (availability?.configured ? groupByDay(computeSlots(availability.windows, availability.busy, minutes)) : new Map<string, number[]>()),
-    [availability, minutes],
+    () => (availability?.configured ? groupByDay(computeSlots(availability, selected)) : new Map<string, number[]>()),
+    [availability, selected],
   );
   const activeDay = day && days.has(day) ? day : (days.keys().next().value ?? null);
   const daySlots = activeDay ? days.get(activeDay)! : [];
@@ -155,6 +155,11 @@ export default function QuoteForm() {
               </label>
             ))}
           </div>
+          {service !== "exterior" && (
+            <p className="form-hint messy-note">
+              {messyFee.note} are +${messyFee.price}.
+            </p>
+          )}
         </fieldset>
 
         <fieldset id="time-picker">

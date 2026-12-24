@@ -19,6 +19,8 @@ export interface Service {
   price: number;
   /** Appointment length used to build bookable time slots. */
   minutes: number;
+  /** Share of DJ's day it uses: he takes at most DAILY_CAPACITY units a day (lib/booking.ts). */
+  units: number;
   desc: string;
   includes: string[];
   image: string;
@@ -29,7 +31,8 @@ export const services: Service[] = [
     id: "full",
     name: "Full Detail",
     price: 150,
-    minutes: 120,
+    minutes: 180,
+    units: 2,
     desc: "Inside and out. The complete refresh that makes your car feel brand new.",
     includes: ["Full interior deep clean", "Full exterior hand wash", "Paint protection"],
     image: "/images/before-after/exterior-after.jpg",
@@ -38,7 +41,8 @@ export const services: Service[] = [
     id: "interior",
     name: "Interior Detail",
     price: 100,
-    minutes: 60,
+    minutes: 90,
+    units: 1,
     desc: "A careful, non-toxic deep clean of every surface inside.",
     includes: ["Stain removal", "Wet & dry vacuum", "Leather conditioning", "Interior glass"],
     image: "/images/before-after/pet-hair-interior-after.jpg",
@@ -47,7 +51,8 @@ export const services: Service[] = [
     id: "exterior",
     name: "Exterior Detail",
     price: 60,
-    minutes: 60,
+    minutes: 90,
+    units: 1,
     desc: "A paint-safe hand wash for a clean, glossy finish.",
     includes: ["Snow foam pre-wash", "Hand wash & dry", "Tire & rim shine", "Paint protection"],
     image: "/images/foam-wash.jpeg",
@@ -58,6 +63,12 @@ export const addOns = [
   { id: "pet-hair", name: "Pet hair removal", short: "Pet hair", price: 30 },
   { id: "large-vehicle", name: "Large vehicle (3-row SUV, van, truck)", short: "Large vehicle", price: 30 },
 ] as const;
+
+/** Charged on-site, not picked in the form, so it's shown as a note. */
+export const messyFee = {
+  price: 30,
+  note: "Extra-messy interiors that take over 2 hours (sticky spills, rotten food, heavy stains)",
+};
 
 // Photo pairs are pre-aligned so the slider transition lines up; keep each pair the same size.
 export const beforeAfter = [
@@ -104,7 +115,7 @@ export const faqs = [
   },
   {
     question: "How much does mobile car detailing cost?",
-    answer: `Full details are ${priceOf("full")}, interior details are ${priceOf("interior")}, and exterior details are ${priceOf("exterior")}. Pet hair removal and large vehicles (3-row SUVs, vans, trucks) are $${addOns[0].price} each.`,
+    answer: `Full details are ${priceOf("full")}, interior details are ${priceOf("interior")}, and exterior details are ${priceOf("exterior")}. Pet hair removal and large vehicles (3-row SUVs, vans, trucks) are $${addOns[0].price} each. ${messyFee.note} are an extra $${messyFee.price}.`,
   },
   {
     question: "How does booking work?",

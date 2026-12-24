@@ -1,8 +1,10 @@
 import { createSign } from "node:crypto";
-import { BOOKING_HORIZON_DAYS, TIME_ZONE, zonedTime, type Availability, type Interval } from "./booking";
+import { BOOKING_HORIZON_DAYS, TIME_ZONE, dayKey, zonedTime, type Availability, type Interval } from "./booking";
+import { services, type Service } from "./site";
 
 // Talks to Google Calendar with a service account (see README). Events titled "Available" mark
-// bookable windows; every other busy event blocks time. Bookings are written back as events.
+// bookable windows; every other busy event blocks time. Bookings are written back as events and
+// count toward the daily limit. Events DJ adds by hand count too if their title names a service.
 
 const SERVICE_ACCOUNT = process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL;
 const PRIVATE_KEY = process.env.GOOGLE_PRIVATE_KEY?.replace(/\\n/g, "\n");
@@ -52,6 +54,7 @@ async function calendarApi(path: string, init?: RequestInit) {
 interface CalendarEvent {
   summary?: string;
   transparency?: "opaque" | "transparent";
+  extendedProperties?: { private?: { service?: string } };
   start: { dateTime?: string; date?: string };
   end: { dateTime?: string; date?: string };
 }
@@ -71,23 +74,44 @@ export async function getAvailability(from = Date.now(), days = BOOKING_HORIZON_
     singleEvents: "true",
     orderBy: "startTime",
     maxResults: "2500",
-    fields: "items(summary,transparency,start,end)",
+    fields: "items(summary,transparency,start,end,extendedProperties)",
   });
   const { items = [] } = (await calendarApi(`/events?${params}`)) as { items?: CalendarEvent[] };
 
   const windows: Interval[] = [];
   const busy: Interval[] = [];
+  const booked: Record<string, number> = {};
   for (const e of items) {
     const interval = { start: toMs(e.start), end: toMs(e.end) };
     const isWindow = e.summary?.trim().toLowerCase() === AVAILABLE_TITLE && e.start.dateTime;
-    if (isWindow) windows.push(interval);
-    else if (e.transparency !== "transparent") busy.push(interval);
+    if (isWindow) {
+      windows.push(interval);
+      continue;
+    }
+    if (e.transparency !== "transparent") busy.push(interval);
+    const service = bookedService(e);
+    if (service) booked[dayKey(interval.start)] = (booked[dayKey(interval.start)] ?? 0) + service.units;
   }
-  return { configured: true, windows, busy };
+  return { configured: true, windows, busy, booked };
+}
+
+/** The service a booking event is for: tagged by the site, or named in a title like "Full Detail – Sam". */
+function bookedService(e: CalendarEvent): Service | undefined {
+  const tagged = services.find((s) => s.id === e.extendedProperties?.private?.service);
+  if (tagged) return tagged;
+  const title = e.summary?.toLowerCase() ?? "";
+  return services.find((s) => title.includes(s.name.toLowerCase()) || title.includes(`${s.id} detail`));
 }
 
 /** Creates the event and returns its Google Calendar link. */
-export async function createBooking(event: { summary: string; description: string; location: string; start: number; end: number }): Promise<string> {
+export async function createBooking(event: {
+  summary: string;
+  description: string;
+  location: string;
+  start: number;
+  end: number;
+  service: Service["id"];
+}): Promise<string> {
   const created = await calendarApi("/events", {
     method: "POST",
     body: JSON.stringify({
@@ -96,6 +120,7 @@ export async function createBooking(event: { summary: string; description: strin
       location: event.location,
       start: { dateTime: new Date(event.start).toISOString(), timeZone: TIME_ZONE },
       end: { dateTime: new Date(event.end).toISOString(), timeZone: TIME_ZONE },
+      extendedProperties: { private: { service: event.service } },
     }),
   });
   return created.htmlLink;
@@ -103,12 +128,12 @@ export async function createBooking(event: { summary: string; description: strin
 
 /** Without Google credentials: fake 9–5 availability in development, no scheduling in production. */
 function devAvailability(): Availability {
-  if (process.env.NODE_ENV === "production") return { configured: false, windows: [], busy: [] };
+  if (process.env.NODE_ENV === "production") return { configured: false, windows: [], busy: [], booked: {} };
   const windows: Interval[] = [];
   for (let i = 1; i <= 14; i++) {
     const d = new Date(Date.now() + i * 86_400_000);
     const [y, m, day] = [d.getFullYear(), d.getMonth() + 1, d.getDate()];
     windows.push({ start: zonedTime(y, m, day, 9), end: zonedTime(y, m, day, 17) });
   }
-  return { configured: true, windows, busy: [] };
+  return { configured: true, windows, busy: [], booked: {} };
 }
